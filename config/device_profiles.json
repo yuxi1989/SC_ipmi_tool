@@ -1,0 +1,86 @@
+{
+  "device_profiles": {
+    "dell": {
+      "name": "Dell服务器",
+      "power_wait_times": {
+        "on": 20,
+        "off": 12,
+        "reset": 25
+      },
+      "max_retries": 6,
+      "check_interval": 4,
+      "description": "Dell PowerEdge服务器通常需要更长的启动时间"
+    },
+    "hp": {
+      "name": "HP服务器", 
+      "power_wait_times": {
+        "on": 18,
+        "off": 10,
+        "reset": 22
+      },
+      "max_retries": 5,
+      "check_interval": 3,
+      "description": "HP ProLiant服务器的标准配置"
+    },
+    "huawei": {
+      "name": "华为服务器",
+      "power_wait_times": {
+        "on": 15,
+        "off": 8,
+        "reset": 20
+      },
+      "max_retries": 5,
+      "check_interval": 3,
+      "description": "华为服务器响应相对较快"
+    },
+    "lenovo": {
+      "name": "联想服务器",
+      "power_wait_times": {
+        "on": 16,
+        "off": 10,
+        "reset": 20
+      },
+      "max_retries": 5,
+      "check_interval": 3,
+      "description": "Lenovo ThinkSystem服务器"
+    },
+    "supermicro": {
+      "name": "超微服务器",
+      "power_wait_times": {
+        "on": 12,
+        "off": 8,
+        "reset": 18
+      },
+      "max_retries": 4,
+      "check_interval": 3,
+      "description": "超微服务器通常响应较快"
+    },
+    "default": {
+      "name": "通用设备",
+      "power_wait_times": {
+        "on": 15,
+        "off": 10,
+        "reset": 20
+      },
+      "max_retries": 5,
+      "check_interval": 3,
+      "description": "适用于大多数设备的通用配置"
+    }
+  },
+  "auto_detection": {
+    "brand_keywords": {
+      "dell": ["dell", "poweredge", "idrac"],
+      "hp": ["hp", "hewlett", "packard", "proliant", "ilo"],
+      "huawei": ["huawei", "华为", "fusionserver"],
+      "lenovo": ["lenovo", "thinksystem", "thinkserver"],
+      "supermicro": ["supermicro", "super micro"]
+    }
+  },
+  "advanced_settings": {
+    "enable_progressive_wait": true,
+    "progressive_wait_multiplier": 1.2,
+    "max_total_wait_time": 180,
+    "enable_smart_retry": true,
+    "description": "高级设置用于特殊情况下的优化"
+  }
+}
