@@ -196,3 +196,29 @@ class CredentialTests(unittest.TestCase):
             futures = [pool.submit(run) for _ in range(2)]
             self.assertCountEqual([future.result() for future in futures], ["新增", "跳过"])
         self.assertEqual(len(self.repo.get_all_servers()), 1)
+
+    def test_add_dialog_default_and_custom_ports(self):
+        from controllers.add_server import AddServerDialog
+
+        dialog = AddServerDialog()
+        self.assertEqual(dialog.ssh_port_edit.text(), "22")
+        self.assertEqual(dialog.ipmi_port_edit.text(), "623")
+        dialog.hostname_edit.setText("fixture")
+        dialog.ip_edit.setText("host")
+        dialog.username_edit.setText("user")
+        dialog.password_edit.setText("fixture")
+        dialog.ssh_port_edit.setText("2222")
+        dialog.ipmi_port_edit.setText("6623")
+        with patch.object(QtWidgets.QMessageBox, "information"):
+            dialog.save_server()
+        self.assertEqual(self.repo.get_server_by_id(1)[3:5], ("2222", "6623"))
+
+    def test_slow_save_keeps_qt_event_loop_responsive(self):
+        from threading import Event
+        from PyQt5 import QtCore
+        from gui.background import run_task
+
+        window = QtWidgets.QWidget()
+        tick = Event()
+        QtCore.QTimer.singleShot(20, tick.set)
+        self.assertTrue(run_task(window, "保存测试", lambda: tick.wait(3)))

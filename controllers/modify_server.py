@@ -1,4 +1,5 @@
 from PyQt5 import QtWidgets, QtCore
+from gui.background import run_task
 from models import database
 
 class ModifyServerDialog(QtWidgets.QDialog):
@@ -59,7 +60,7 @@ class ModifyServerDialog(QtWidgets.QDialog):
 
     def load_server_data(self):
         # 从数据库加载服务器数据
-        server = database.get_server_by_id(self.server_id)
+        server = run_task(self.parent() or self, "正在读取服务器…", lambda: database.get_server_by_id(self.server_id))
         if server:
             self.hostname_input.setText(server[1])
             self.ip_input.setText(server[2])
@@ -67,6 +68,7 @@ class ModifyServerDialog(QtWidgets.QDialog):
             self.ipmi_port_input.setText(server[4])
             self.username_input.setText(server[5])
             self.password_input.setText(server[6])
+            self.password_input.setModified(False)
 
     def accept(self):
         # 更新数据库中的服务器数据
@@ -79,15 +81,16 @@ class ModifyServerDialog(QtWidgets.QDialog):
 
         if hostname and ip_address and username:
             try:
-                database.update_server(
-                    self.server_id,
+                changes = dict(
                     hostname=hostname,
                     ip_address=ip_address,
                     ssh_port=ssh_port,
                     ipmi_port=ipmi_port,
                     username=username,
-                    password=password
                 )
+                if self.password_input.isModified():
+                    changes["password"] = password
+                run_task(self, "正在保存修改…", lambda: database.update_server(self.server_id, **changes))
             except Exception as exc:
                 QtWidgets.QMessageBox.critical(self, "保存失败", str(exc))
                 return

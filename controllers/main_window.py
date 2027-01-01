@@ -3,6 +3,7 @@ import sys
 import os
 import subprocess
 from datetime import datetime
+from gui.background import run_task
 from gui.main_window import UiMainWindow
 from gui.fan_speed_dialog import FanSpeedDialog
 from controllers.add_server import AddServerDialog
@@ -213,9 +214,10 @@ class MainWindow(QtWidgets.QMainWindow):
         """从数据库加载服务器列表"""
         self.servers = database.get_servers()
         with QtCore.QSignalBlocker(self.ui.server_table):
-            self.ui.server_table.setRowCount(0)
-            for server in self.servers:
-                self.add_server_to_table(server)
+            self.ui.server_table.clearSelection()
+            self.ui.server_table.setRowCount(len(self.servers))
+            for row, server in enumerate(self.servers):
+                self.add_server_to_table(row, server)
         self.selected_rows = set()
 
     def import_server_list(self):
@@ -236,30 +238,8 @@ class MainWindow(QtWidgets.QMainWindow):
             file_name: Excel文件路径
         """
         try:
-            workbook = openpyxl.load_workbook(file_name, read_only=True)
-            counts = dict.fromkeys(("新增", "更新", "跳过", "失败"), 0)
-            failures = []
-            try:
-                rows = workbook.active.iter_rows(values_only=True)
-                headers = list(next(rows, ()))
-                if headers not in (TABLE_HEADERS, [h for h in TABLE_HEADERS if h != "密码"]):
-                    QtWidgets.QMessageBox.warning(self, "表头不匹配", "请使用本工具导出的服务器列表格式。")
-                    return
-                columns = [HEADER_TO_DB_COLUMN_MAP[header] for header in headers]
-                for line, row in enumerate(rows, start=2):
-                    if all(value is None or value == "" for value in row):
-                        counts["跳过"] += 1
-                        continue
-                    try:
-                        result = database.import_server(dict(zip(columns, row)))
-                        counts[result] += 1
-                    except Exception as exc:
-                        counts["失败"] += 1
-                        failures.append(str(line))
-                        logger.error(f"第 {line} 行导入失败: {exc}")
-            finally:
-                workbook.close()
-
+            counts, failures = run_task(self, "正在导入服务器列表…",
+                                       lambda: self._import_rows(file_name))
             self.load_servers()
             summary = "，".join(f"{name} {count}" for name, count in counts.items())
             if failures:
@@ -270,6 +250,33 @@ class MainWindow(QtWidgets.QMainWindow):
 
         except Exception as e:
             QtWidgets.QMessageBox.critical(self, "错误", f"处理Excel文件时出错：{str(e)}")
+
+    @staticmethod
+    def _import_rows(file_name):
+        workbook = openpyxl.load_workbook(file_name, read_only=True)
+        counts = dict.fromkeys(("新增", "更新", "跳过", "失败"), 0)
+        failures = []
+        try:
+            rows = workbook.active.iter_rows(values_only=True)
+            headers = list(next(rows, ()))
+            if headers not in (TABLE_HEADERS, [h for h in TABLE_HEADERS if h != "密码"]):
+                raise ValueError("表头不匹配，请使用本工具导出的服务器列表格式。")
+            columns = [HEADER_TO_DB_COLUMN_MAP[header] for header in headers]
+            for line, row in enumerate(rows, start=2):
+                if all(value is None or value == "" for value in row):
+                    counts["跳过"] += 1
+                    continue
+                try:
+                    result = database.import_server(dict(zip(columns, row)))
+                    counts[result] += 1
+                except Exception as exc:
+                    counts["失败"] += 1
+                    failures.append(str(line))
+                    logger.error(f"第 {line} 行导入失败: {exc}")
+        finally:
+            workbook.close()
+
+        return counts, failures
 
     def export_server_list(self):
         """导出服务器列表"""
@@ -314,20 +321,37 @@ class MainWindow(QtWidgets.QMainWindow):
         except Exception as e:
             QtWidgets.QMessageBox.critical(self, "错误", f"处理Excel文件时出错：{str(e)}")
 
-    def add_server_to_table(self, server):
+    def add_server_to_table(self, row_position, server):
         """添加服务器到表格"""
-        row_position = self.ui.server_table.rowCount()
-        self.ui.server_table.insertRow(row_position)
         for col, data in enumerate(server):
-            item = QtWidgets.QTableWidgetItem("••••••" if col == 6 else str(data))
+            text = "••••••" if col == 6 else str(data)
+            existing = self.ui.server_table.item(row_position, col)
+            if existing is not None and existing.text() == text:
+                continue
+            item = QtWidgets.QTableWidgetItem(text)
             if col == 6 or col not in EDITABLE_COLUMNS:
                 item.setFlags(item.flags() & ~QtCore.Qt.ItemIsEditable)
             self.ui.server_table.setItem(row_position, col, item)
 
+    def refresh_saved_server(self, server_id, row=None):
+        server = database.get_repository().get_list_row(server_id)
+        if server is None:
+            self.load_servers()
+            return
+        table = self.ui.server_table
+        with QtCore.QSignalBlocker(table):
+            if row is None:
+                row = table.rowCount()
+                table.insertRow(row)
+                self.servers.append(server)
+            else:
+                self.servers[row] = server
+            self.add_server_to_table(row, server)
+
     def add_server(self):
         dialog = AddServerDialog(self)
         if dialog.exec_() == QtWidgets.QDialog.Accepted:
-            self.load_servers()
+            self.refresh_saved_server(dialog.server_id)
 
     def modify_server(self):
         """修改服务器信息"""
@@ -347,7 +371,7 @@ class MainWindow(QtWidgets.QMainWindow):
             QtWidgets.QMessageBox.critical(self, "无法读取服务器凭据", str(exc))
             return
         if dialog.exec_() == QtWidgets.QDialog.Accepted:
-            self.load_servers()
+            self.refresh_saved_server(server_id, row)
 
     def delete_server(self):
         """删除服务器"""

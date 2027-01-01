@@ -1,5 +1,6 @@
 from PyQt5 import QtWidgets
 from gui.add_server import UiAddServerDialog
+from gui.background import run_task
 import models.database as database
 
 class AddServerDialog(QtWidgets.QDialog, UiAddServerDialog):
@@ -50,7 +51,7 @@ class AddServerDialog(QtWidgets.QDialog, UiAddServerDialog):
 
         # 保存到数据库
         try:
-            database.add_server(**server_data)
+            self.server_id = run_task(self, "正在保存服务器…", lambda: database.add_server(**server_data))
             QtWidgets.QMessageBox.information(self, "成功", "服务器已添加。")
             self.accept()  # 关闭对话框
         except Exception as e:

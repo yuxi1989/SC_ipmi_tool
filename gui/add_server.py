@@ -25,6 +25,7 @@ class UiAddServerDialog(object):
         self.ssh_port_label.setObjectName("ssh_port_label")
         self.form_layout.setWidget(2, QtWidgets.QFormLayout.LabelRole, self.ssh_port_label)
         self.ssh_port_edit = QtWidgets.QLineEdit(dialog)
+        self.ssh_port_edit.setText("22")
         self.ssh_port_edit.setObjectName("ssh_port_edit")
         self.form_layout.setWidget(2, QtWidgets.QFormLayout.FieldRole, self.ssh_port_edit)
 
@@ -32,6 +33,7 @@ class UiAddServerDialog(object):
         self.ipmi_port_label.setObjectName("ipmi_port_label")
         self.form_layout.setWidget(3, QtWidgets.QFormLayout.LabelRole, self.ipmi_port_label)
         self.ipmi_port_edit = QtWidgets.QLineEdit(dialog)
+        self.ipmi_port_edit.setText("623")
         self.ipmi_port_edit.setObjectName("ipmi_port_edit")
         self.form_layout.setWidget(3, QtWidgets.QFormLayout.FieldRole, self.ipmi_port_edit)
 

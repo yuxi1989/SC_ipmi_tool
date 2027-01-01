@@ -139,6 +139,12 @@ class ServerRepository:
             logger.debug(f"获取到 {len(servers)} 台服务器")
             return [tuple(server) for server in servers]
     
+    def get_list_row(self, server_id):
+        """读取单行列表资料，无需访问凭据库。"""
+        with self.db.get_cursor() as (cursor, _):
+            row = cursor.execute(f"SELECT {LIST_COLUMNS} FROM servers WHERE id = ?", (server_id,)).fetchone()
+            return tuple(row) if row else None
+
     def get_server_by_id(self, server_id: int) -> Optional[Tuple]:
         """根据ID获取服务器信息"""
         with self.db.get_cursor() as (cursor, conn):
