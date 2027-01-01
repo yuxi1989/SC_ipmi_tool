@@ -1,6 +1,7 @@
 """临时 SQLite、模拟系统凭据库以及 Qt / Excel 正常入口的离线测试。"""
 import os
 import sqlite3
+from contextlib import closing
 import tempfile
 import unittest
 from pathlib import Path
@@ -53,13 +54,13 @@ class CredentialTests(unittest.TestCase):
         self.assertFalse(self.vault.entries)
 
     def test_legacy_migration_rolls_back_then_retries(self):
-        with sqlite3.connect(self.path) as conn:
+        with closing(sqlite3.connect(self.path)) as conn, conn:
             conn.execute("INSERT INTO servers(hostname,ip_address,username,password) VALUES(?,?,?,?)",
                          ("legacy", "host", "user", "legacy-fixture"))
         with patch.object(self.vault, "set_password", side_effect=RuntimeError("locked")), \
                 self.assertRaises(DatabaseError):
             ServerRepository(self.path)
-        with sqlite3.connect(self.path) as conn:
+        with closing(sqlite3.connect(self.path)) as conn, conn:
             self.assertEqual(conn.execute("SELECT password FROM servers").fetchone()[0], "legacy-fixture")
         for _ in range(2):
             self.assertEqual(ServerRepository(self.path).get_server_by_id(1)[6], "legacy-fixture")
