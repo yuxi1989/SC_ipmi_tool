@@ -24,6 +24,42 @@ jobs:
         run: python -m unittest discover -v
       - name: Build portable client
         run: python -m PyInstaller --clean --noconfirm main.spec
+      - name: Compile and test Windows installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          & $compiler SC_IPMI_TOOL.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed" }
+          $setup = (Get-Item SC_IPMI_TOOL_Installer_V0.21.exe).FullName
+          $target = Join-Path $env:RUNNER_TEMP 'Installed IPMI Client'
+          $install = Start-Process $setup -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$target`"" -PassThru -Wait
+          if ($install.ExitCode -ne 0) { throw "Installer exited with $($install.ExitCode)" }
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'Installer smoke data'
+          $client = Start-Process (Join-Path $target 'main.exe') -WorkingDirectory $target -PassThru
+          try {
+            $log = Join-Path $env:LOCALAPPDATA 'SC_IPMI_TOOL/Logs/app.log'
+            $ready = $false
+            for ($i=0; $i -lt 60; $i++) {
+              if ($client.HasExited) { throw "Installed client exited early" }
+              if ((Test-Path $log) -and (Select-String -Quiet -Encoding utf8 -Path $log -Pattern '主窗口创建完成')) { $ready = $true; break }
+              Start-Sleep -Seconds 1
+            }
+            if (!$ready) { throw "Installed client failed to initialize" }
+          } finally {
+            if (!$client.HasExited) { $client.Kill(); $client.WaitForExit() }
+          }
+          $uninstall = Start-Process (Join-Path $target 'unins000.exe') -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait
+          if ($uninstall.ExitCode -ne 0 -or (Test-Path (Join-Path $target 'main.exe'))) { throw "Uninstall failed" }
+          (Get-FileHash $setup -Algorithm SHA256).Hash | Set-Content -Encoding ascii installer.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-installer
+          path: |
+            SC_IPMI_TOOL_Installer_V0.21.exe
+            installer.sha256
+          if-no-files-found: error
+          compression-level: 0
       - name: Package client
         run: |
           Rename-Item dist/main SC_IPMI_Tool

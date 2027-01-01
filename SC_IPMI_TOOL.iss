@@ -6,7 +6,9 @@
 [Setup]
 AppName=SC_IPMI_TOOL
 AppVersion={#MyAppVersion}
-DefaultDirName={pf}\SC_IPMI_TOOL
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+DefaultDirName={autopf}\SC_IPMI_TOOL
 DefaultGroupName=SC_IPMI_TOOL
 OutputDir=.
 OutputBaseFilename=SC_IPMI_TOOL_Installer_{#MyAppVersion}
@@ -15,7 +17,9 @@ SolidCompression=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
+#if FileExists(AddBackslash(CompilerPath) + "Languages\ChineseSimplified.isl")
 Name: "chinese"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+#endif
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
