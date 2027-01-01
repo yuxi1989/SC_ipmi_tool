@@ -1,0 +1,77 @@
+name: Windows x64 client
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - name: Offline tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m unittest discover -v
+      - name: Build portable client
+        run: python -m PyInstaller --clean --noconfirm main.spec
+      - name: Package client
+        run: |
+          Rename-Item dist/main SC_IPMI_Tool
+          python -m zipfile -c SC_IPMI_Tool-Windows-x64.zip dist/SC_IPMI_Tool
+      - name: Launch extracted x64 executable and check database
+        shell: python
+        run: |
+          import hashlib, os, pathlib, sqlite3, struct, subprocess, tempfile, time, zipfile
+          archive = pathlib.Path("SC_IPMI_Tool-Windows-x64.zip")
+          with tempfile.TemporaryDirectory() as temp:
+              root = pathlib.Path(temp)
+              with zipfile.ZipFile(archive) as z:
+                  assert z.testzip() is None
+                  z.extractall(root)
+              exe = root / "SC_IPMI_Tool/main.exe"
+              with exe.open("rb") as f:
+                  f.seek(0x3c)
+                  f.seek(struct.unpack("<I", f.read(4))[0])
+                  assert f.read(6) == b"PE\0\0\x64\x86", "Expected AMD64 PE"
+              env = dict(os.environ, LOCALAPPDATA=str(root / "User Data"))
+              env.pop("QT_QPA_PLATFORM", None)
+              proc = subprocess.Popen([exe], env=env, cwd=root)
+              data = root / "User Data/SC_IPMI_TOOL"
+              log = data / "Logs/app.log"
+              try:
+                  for _ in range(120):
+                      assert proc.poll() is None, f"Early exit: {proc.returncode}"
+                      if log.exists() and "主窗口创建完成" in log.read_text(encoding="utf-8"):
+                          break
+                      time.sleep(0.5)
+                  else:
+                      raise RuntimeError(log.read_text(encoding="utf-8") if log.exists() else "No startup log")
+                  db = sqlite3.connect(data / "servers.db")
+                  try:
+                      assert db.execute("SELECT COUNT(*) FROM servers").fetchone() == (0,)
+                  finally:
+                      db.close()
+              finally:
+                  proc.terminate()
+                  proc.wait(timeout=10)
+          digest = hashlib.file_digest(archive.open("rb"), "sha256").hexdigest()
+          pathlib.Path(archive.name + ".sha256").write_text(f"{digest}  {archive.name}\n", encoding="ascii")
+          print("AMD64, Qt main window and user database OK. SHA-256:", digest)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-client
+          path: |
+            SC_IPMI_Tool-Windows-x64.zip
+            SC_IPMI_Tool-Windows-x64.zip.sha256
+          if-no-files-found: error
+          compression-level: 0

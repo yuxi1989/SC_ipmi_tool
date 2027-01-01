@@ -27,6 +27,10 @@ Excel 导出仅包含服务器资料。导入按 IP 地址和 IPMI 端口匹配�
 python -m unittest discover -v
 ```
 
+## macOS 客户端
+
+在 macOS 上使用当前 Python 环境运行 `python -m PyInstaller --clean --noconfirm main.spec`，产物为 `dist/SC IPMI Tool.app`。Apple Silicon 上的原生 Python 环境构建 arm64 客户端。解压后可将应用拖入“应用程序”。打包客户端将服务器列表、日志和设置保存在 `~/Library/Application Support/SC_IPMI_TOOL/`；Windows 客户端使用 `%LOCALAPPDATA%\SC_IPMI_TOOL\`。旧版数据库需要与其系统凭据库密钥配合使用。
+
 ## Windows 打包
 
 在 Windows x64 安装 64 位 Python 3.12，在仓库根目录打开 PowerShell，执行：

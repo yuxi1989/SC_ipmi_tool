@@ -5,15 +5,30 @@
 import os
 import sys
 import json
+from pathlib import Path
 from typing import Dict, Any, Optional
 from models.ipmitool_path import get_ipmitool_path
+
+
+def _client_data_dir():
+    """打包客户端将可写数据放在当前用户的应用数据目录。"""
+    if not getattr(sys, "frozen", False):
+        return None
+    if sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local")
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library/Application Support"
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+    return base / "SC_IPMI_TOOL"
 
 
 class Config:
     """应用程序配置管理类"""
     
     # 数据库配置
-    DATABASE_FILE = "servers.db"
+    DATA_DIR = _client_data_dir()
+    DATABASE_FILE = str(DATA_DIR / "servers.db") if DATA_DIR else "servers.db"
     
     # 连接超时配置
     SSH_TIMEOUT = 30
@@ -34,7 +49,7 @@ class Config:
     
     # 日志配置
     LOG_LEVEL = "INFO"
-    LOG_DIR = "Logs"
+    LOG_DIR = str(DATA_DIR / "Logs") if DATA_DIR else "Logs"
     LOG_FILE = "app.log"
     LOG_MAX_BYTES = 5 * 1024 * 1024  # 5MB
     LOG_BACKUP_COUNT = 3
@@ -68,6 +83,8 @@ class Config:
     @classmethod
     def get_settings_file_path(cls) -> str:
         """获取设置文件完整路径"""
+        if cls.DATA_DIR:
+            return str(cls.DATA_DIR / cls.SETTINGS_FILE)
         return os.path.join(os.path.dirname(os.path.dirname(__file__)), cls.SETTINGS_FILE)
     
     @classmethod

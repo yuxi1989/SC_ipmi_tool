@@ -40,6 +40,7 @@ class Logger:
                 Config.get_log_file_path(),
                 maxBytes=Config.LOG_MAX_BYTES,
                 backupCount=Config.LOG_BACKUP_COUNT,
+                encoding="utf-8",
                 encoding='utf-8'
             )
             file_handler.setLevel(logging.INFO)

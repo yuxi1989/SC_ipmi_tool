@@ -15,7 +15,8 @@ def create_connection():
     """创建数据库连接 - 已弃用，建议使用repository"""
     logger.warning("create_connection已弃用，建议使用repository")
     import sqlite3
-    return sqlite3.connect("servers.db")
+    from models.config import Config
+    return sqlite3.connect(Config.DATABASE_FILE)
 
 def create_table():
     """创建服务器表 - 已由repository自动完成"""
